@@ -21,6 +21,17 @@ class Media:
     # Flagged as favorite in Jellyfin: never deleted
     protected: bool = False
 
+    # File (movie) or folder (series) as Jellyfin sees it
+    path: str | None = None
+
+    # Radarr/Sonarr instance that owns the files ("radarr", "radarr-4k"...) and the id there
+    arr_instance: str | None = None
+    arr_id: int | None = None
+
+    # Versions of the same title (1080p and 4K) share a group: same playbacks, same protection
+    group_key: str | None = None
+    versions: int = 1
+
     # Ids used to clear the media in Jellyseerr once deleted
     tmdb_id: int | None = None
     jellyseerr_media_id: int | None = None
@@ -75,7 +86,6 @@ class Movie(Media):
     """
     Represents a Movie, inheriting from Media.
     """
-    radarr_id: int | None = None
     duration: float = 0.0  # In minutes
 
     def calculate_watch_ratio(self):
@@ -95,7 +105,6 @@ class TVShow(Media):
     """
     Represents a TV Show, inheriting from Media.
     """
-    sonarr_id: int | None = None
     total_duration: float = 0.0  # Sum of all episode durations in minutes
     total_episodes: int = 0
 

@@ -40,7 +40,7 @@ class MediaAnalyzer:
 
         eligible = []
         for media in media_list:
-            if media.protected or not media.file_size or not media.last_activity:
+            if media.protected or not media.arr_id or not media.file_size or not media.last_activity:
                 continue
             media.idle_days = (now - media.last_activity).total_seconds() / 86400
             if media.idle_days < self.min_age_days:

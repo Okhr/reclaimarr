@@ -44,6 +44,20 @@ RADARR_API_KEY = get_env_variable("RADARR_API_KEY")
 SONARR_URL = get_env_variable("SONARR_URL")
 SONARR_API_KEY = get_env_variable("SONARR_API_KEY")
 
+# --- Optional second instances (4K), same roles as above ---
+RADARR_4K_URL = get_env_variable("RADARR_4K_URL", "")
+RADARR_4K_API_KEY = get_env_variable("RADARR_4K_API_KEY", "")
+SONARR_4K_URL = get_env_variable("SONARR_4K_URL", "")
+SONARR_4K_API_KEY = get_env_variable("SONARR_4K_API_KEY", "")
+
+# name -> (url, api key) of every configured instance
+RADARR_INSTANCES = {"radarr": (RADARR_URL, RADARR_API_KEY)}
+if RADARR_4K_URL and RADARR_4K_API_KEY:
+    RADARR_INSTANCES["radarr-4k"] = (RADARR_4K_URL, RADARR_4K_API_KEY)
+SONARR_INSTANCES = {"sonarr": (SONARR_URL, SONARR_API_KEY)}
+if SONARR_4K_URL and SONARR_4K_API_KEY:
+    SONARR_INSTANCES["sonarr-4k"] = (SONARR_4K_URL, SONARR_4K_API_KEY)
+
 # --- Media Path ---
 MEDIA_PATH = get_env_variable("MEDIA_PATH")
 

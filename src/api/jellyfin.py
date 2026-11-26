@@ -59,8 +59,8 @@ class JellyfinClient:
             list[dict[str, Any]]: A list of movie items.
         """
         logger.info("Fetching all movies from Jellyfin...")
-        params = {"IncludeItemTypes": "Movie", "Recursive": "true", "Fields": "ProviderIds"}
-        data = self._get("/Items", params)
+        params = {"IncludeItemTypes": "Movie", "Recursive": "true", "Fields": "ProviderIds,Path,MediaSources"}
+        data = self._get("/Items", params, timeout=120)
         movies = data.get("Items", []) if data else []
         logger.info(f"Found {len(movies)} movies in Jellyfin.")
         return movies
@@ -73,7 +73,7 @@ class JellyfinClient:
             list[dict[str, Any]]: A list of TV show items.
         """
         logger.info("Fetching all TV shows from Jellyfin...")
-        params = {"IncludeItemTypes": "Series", "Recursive": "true", "Fields": "ProviderIds"}
+        params = {"IncludeItemTypes": "Series", "Recursive": "true", "Fields": "ProviderIds,Path"}
         data = self._get("/Items", params)
         shows = data.get("Items", []) if data else []
         logger.info(f"Found {len(shows)} TV shows in Jellyfin.")

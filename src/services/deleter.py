@@ -2,8 +2,10 @@ import shutil
 import time
 from tabulate import tabulate
 from ..api.jellyseerr import JellyseerrClient
+from collections import Counter
 from ..api.radarr import RadarrClient
 from ..api.sonarr import SonarrClient
+from ..config import RADARR_INSTANCES, SONARR_INSTANCES
 from ..models.media import Media, Movie, TVShow
 from ..utils.logger import setup_logger
 
@@ -17,8 +19,9 @@ class MediaDeleter:
 
     def __init__(self):
         """Initializes the MediaDeleter with API clients."""
-        self.radarr = RadarrClient()
-        self.sonarr = SonarrClient()
+        self.radarrs = {name: RadarrClient(url, key) for name, (url, key) in RADARR_INSTANCES.items()}
+        self.sonarrs = {name: SonarrClient(url, key) for name, (url, key) in SONARR_INSTANCES.items()}
+        self.deleted_per_group: Counter = Counter()
         self.jellyseerr = JellyseerrClient()
         logger.info("MediaDeleter initialized.")
 
@@ -109,16 +112,23 @@ class MediaDeleter:
             logger.info(f"[DRY RUN] Would delete '{media.title}' (Size: {media.file_size / 1024**3:.2f} GB).")
             return True
 
-        if isinstance(media, Movie) and media.radarr_id:
-            return self.radarr.delete_movie(media.radarr_id, delete_files=True)
-        elif isinstance(media, TVShow) and media.sonarr_id:
-            return self.sonarr.delete_series(media.sonarr_id, delete_files=True)
+        if isinstance(media, Movie) and media.arr_id and media.arr_instance in self.radarrs:
+            return self.radarrs[media.arr_instance].delete_movie(media.arr_id, delete_files=True)
+        elif isinstance(media, TVShow) and media.arr_id and media.arr_instance in self.sonarrs:
+            return self.sonarrs[media.arr_instance].delete_series(media.arr_id, delete_files=True)
         else:
             logger.warning(f"Cannot delete '{media.title}': No valid Radarr/Sonarr ID found.")
             return False
 
     def _clear_request(self, media: Media):
-        """Removes the deleted media from Jellyseerr so that it can be requested again."""
+        """
+        Removes the deleted media from Jellyseerr so that it can be requested again.
+        Only once every version of it is gone: Jellyseerr has one entry for the 1080p and the 4K.
+        """
+        self.deleted_per_group[media.group_key] += 1
+        if self.deleted_per_group[media.group_key] < media.versions:
+            logger.info(f"Another version of '{media.title}' remains, Jellyseerr left as is.")
+            return
         try:
             media_type = "movie" if isinstance(media, Movie) else "tv"
             self.jellyseerr.clear_media(media_type, media.tmdb_id, media.jellyseerr_media_id)
@@ -153,13 +163,14 @@ class MediaDeleter:
         summary_header = "Dry Run Summary" if dry_run else "Deletion Summary"
         logger.info(f"\n--- {summary_header} ---")
 
-        headers = ["Title", "Type", "Size (GB)", "Added Date", "Last Watched", "Idle (days)", "Score"]
+        headers = ["Title", "Type", "Instance", "Size (GB)", "Added Date", "Last Watched", "Idle (days)", "Score"]
         table_data = []
         for item in deleted_items:
             last_watched = item.last_watch_date.date() if item.last_watch_date else "Never"
             table_data.append([
                 item.title,
                 item.__class__.__name__,
+                item.arr_instance,
                 f"{item.file_size / 1024**3:.2f}",
                 item.added_date.date() if item.added_date else "?",
                 last_watched,

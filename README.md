@@ -52,6 +52,12 @@ services:
       - SONARR_URL=http://sonarr:8989
       - SONARR_API_KEY=${SONARR_API_KEY}
       
+      # --- Optional second instances (4K) ---
+      # - RADARR_4K_URL=http://radarr-4k:7878
+      # - RADARR_4K_API_KEY=${RADARR_4K_API_KEY}
+      # - SONARR_4K_URL=http://sonarr-4k:8989
+      # - SONARR_4K_API_KEY=${SONARR_4K_API_KEY}
+
       # --- Required Path ---
       - MEDIA_PATH=/media
 
@@ -102,6 +108,10 @@ Everything is ranked on the Jellystat playback history, so a wiped or out of syn
 3.  **Score:** `idle_days * size_gb ** SIZE_WEIGHT` (default weight: 0.5). The longer untouched and the bigger, the sooner it goes. `SIZE_WEIGHT=0` ignores the size.
 
 Items are deleted by descending score, through Radarr and Sonarr, until the disk usage of the media library drops below `TARGET_USAGE`. A deleted item is also cleared from Jellyseerr, so that it can be requested again.
+
+### Several versions of a title
+
+With a second Radarr or Sonarr (`RADARR_4K_*`, `SONARR_4K_*`), each Jellyfin file is attached to the instance that owns its folder, so the paths must be the same in Jellyfin and in Radarr/Sonarr. The 1080p and the 4K of a title are two separate candidates with their own size, sharing playbacks and favorites: watching either one counts for both. Jellyseerr is cleared once the last version is gone. An item that cannot be attached to exactly one entry is never deleted.
 
 ## Configuration
 
