@@ -31,7 +31,7 @@ class JellyfinClient:
             "Content-Type": "application/json",
         }
 
-    def _get(self, endpoint: str, params: dict[str, Any] | None = None) -> Any | None:
+    def _get(self, endpoint: str, params: dict[str, Any] | None = None, timeout: int = 30) -> Any | None:
         """
         Performs a GET request to a Jellyfin API endpoint.
 
@@ -44,7 +44,7 @@ class JellyfinClient:
         """
         url = f"{self.base_url}{endpoint}"
         try:
-            response = requests.get(url, headers=self.headers, params=params, timeout=30)
+            response = requests.get(url, headers=self.headers, params=params, timeout=timeout)
             response.raise_for_status()
             return response.json()
         except requests.exceptions.RequestException as e:
@@ -128,50 +128,24 @@ class JellyfinClient:
         logger.debug(f"Fetching details for item ID: {item_id}")
         return self._get(f"/Items/{item_id}")
 
-    def get_episodes_for_show(self, show_id: str) -> list[dict[str, Any]]:
+    def get_all_episodes(self) -> list[dict[str, Any]] | None:
         """
-        Gets all episodes for a given TV show.
-
-        Args:
-            show_id (str): The ID of the Jellyfin TV show (series).
-
-        Returns:
-            list[dict[str, Any]]: A list of episode items for the show.
+        Every episode of the library in one request (SeriesId, RunTimeTicks, DateCreated).
+        None when the request fails.
         """
-        logger.debug(f"Fetching episodes for show ID: {show_id}")
-        data = self._get(f"/Shows/{show_id}/Episodes")
-        episodes = data.get("Items", []) if data else []
-        logger.debug(f"Found {len(episodes)} episodes for show ID: {show_id}")
+        logger.info("Fetching all episodes from Jellyfin...")
+        params = {"IncludeItemTypes": "Episode", "Recursive": "true", "Fields": "DateCreated", "EnableImages": "false"}
+        data = self._get("/Items", params, timeout=300)
+        if data is None:
+            return None
+        episodes = data.get("Items", [])
+        logger.info(f"Found {len(episodes)} episodes in Jellyfin.")
         return episodes
 
 
 if __name__ == '__main__':
-    # Example usage for testing the client
-    # Note: This requires a running Jellyfin instance and a valid .env file.
-
     logger = setup_logger(verbose=True)
-
-    try:
-        client = JellyfinClient()
-
-        # Test fetching movies
-        movies = client.get_all_movies()
-        pp(movies[0])
-
-        # Test fetching shows
-        shows = client.get_all_shows()
-        pp(shows[0])
-        if shows:
-            logger.info(f"Successfully fetched {len(shows)} shows.")
-            # Log episodes of the first show if available
-            first_show_id = shows[0].get("Id")
-            if first_show_id:
-                episodes = client.get_episodes_for_show(first_show_id)
-                pp(episodes)
-                if episodes:
-                    logger.info(f"Found {len(episodes)} episodes for the first show.")
-
-    except ValueError as e:
-        logger.error(f"Configuration error: {e}")
-    except Exception as e:
-        logger.error(f"An unexpected error occurred during testing: {e}")
+    client = JellyfinClient()
+    pp(client.get_all_movies()[:1])
+    pp(client.get_all_shows()[:1])
+    pp((client.get_all_episodes() or [])[:1])

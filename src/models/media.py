@@ -21,12 +21,18 @@ class Media:
     # Flagged as favorite in Jellyfin: never deleted
     protected: bool = False
 
+    # Ids used to clear the media in Jellyseerr once deleted
+    tmdb_id: int | None = None
+    jellyseerr_media_id: int | None = None
+
     # Playback data from Jellystat
     playbacks: list[Playback] = field(default_factory=list)
 
     # Calculated fields
     watch_ratio: float = 0.0
     last_watch_date: datetime | None = None
+    idle_days: float = 0.0  # Days since the last activity
+    score: float = 0.0  # Deletion score, highest goes first
 
     def __post_init__(self):
         """Calculate metrics after the object is initialized."""
@@ -42,6 +48,12 @@ class Media:
 
         self.last_watch_date = max(p.playback_date for p in self.playbacks)
 
+    @property
+    def last_activity(self) -> datetime | None:
+        """Most recent of the added date and the last watch date."""
+        dates = [d for d in (self.added_date, self.last_watch_date) if d]
+        return max(dates) if dates else None
+
     def get_total_watch_time(self) -> float:
         """
         Calculates the total time watched for this media item in minutes.
@@ -55,7 +67,7 @@ class Media:
         raise NotImplementedError("Watch ratio calculation must be implemented in a subclass.")
 
     def __repr__(self) -> str:
-        return f"{self.__class__.__name__}(title='{self.title}', added='{self.added_date.date()}')"
+        return f"{self.__class__.__name__}(title='{self.title}', added='{self.added_date.date() if self.added_date else None}')"
 
 
 @dataclass

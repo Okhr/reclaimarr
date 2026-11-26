@@ -53,6 +53,12 @@ MIN_AGE_DAYS = int(get_env_variable("MIN_AGE_DAYS", "90"))
 DRY_RUN = get_env_variable("DRY_RUN", "true").lower() in ('true', '1', 'yes')
 VERBOSE = get_env_variable("VERBOSE", "false").lower() in ('true', '1', 'yes')
 
+# Weight of the size in the deletion score: 0 ignores it, 1 makes a 4x bigger item 4x more likely to go.
+SIZE_WEIGHT = float(get_env_variable("SIZE_WEIGHT", "0.5"))
+
+# Where the playback record count of the last run is kept (guard against a wiped Jellystat). Empty = no memory.
+STATE_FILE = get_env_variable("STATE_FILE", "/data/state.json")
+
 # --- Scheduler Settings ---
 # A cron-style string to schedule runs (e.g., "0 3 * * *" for 3 AM daily).
 # If not set, the script will run only once.

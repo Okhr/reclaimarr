@@ -60,9 +60,12 @@ services:
       - MIN_AGE_DAYS=90
       - DRY_RUN=true
       - JELLYFIN_PROTECT_USERS=alice # Favorites of these Jellyfin users are never deleted ("*" = everyone)
+      - SIZE_WEIGHT=0.5 # Weight of the size in the deletion score (0 = ignore the size)
       - VERBOSE=false
       - CRON_SCHEDULE="0 3 * * *" # Runs every day at 3 AM. If blank, runs once.
     volumes:
+      # Keeps the playback record count of the last run (guard against a wiped Jellystat).
+      - ./reclaimarr:/data
       # Mount your media library. This path must match the one used by your other services.
       # Example: /srv/media on your host machine.
       - /srv/media:/media
@@ -84,21 +87,21 @@ The container will start in the background. You can view its logs with `docker-c
 
 #### Network Shares and Snapshots
 
-If your media library is located on a network share (e.g., NFS, SMB) that uses a snapshotting filesystem like ZFS or Btrfs, you may encounter a situation where disk space is not immediately freed after files are deleted. This is because the deleted files are still held by recent snapshots.
+If your media library sits on a snapshotting filesystem (ZFS, Btrfs), deleted files stay held by the snapshots that contain them and their space does not come back.
 
-If Reclaimarr runs, deletes files, and then runs again before the snapshots containing those files have expired, it will see that the disk usage has not changed and may attempt to delete more content unnecessarily.
+Reclaimarr reads the real disk usage after every deletion. When the space of a deleted item has not come back after two minutes, it stops the run instead of deleting more for nothing. The simplest setup is to keep the media dataset out of your snapshot tasks.
 
-**Recommendation:** Configure your `CRON_SCHEDULE` to run at an interval longer than your snapshot retention period. For example, if your snapshots are kept for 24 hours, set the cron schedule to run every 25 hours (`"0 */25 * * *"`) or once a day at a specific time to ensure the snapshots have been cleared.
+#### Playback history guard
+
+Everything is ranked on the Jellystat playback history, so a wiped or out of sync Jellystat would make the whole library look never watched. A run deletes nothing when Jellystat returns no record, has recorded nothing for 30 days, matches no item of the library, or holds less than half the records of the previous run. The count of the previous run is kept in `STATE_FILE` (default `/data/state.json`): mount `/data` on a volume to keep it across container recreations, and remove the file to accept a new baseline.
 
 ## Deletion Algorithm
 
-The script prioritizes media for deletion based on the following logic:
+1.  **Favorites:** what the users of `JELLYFIN_PROTECT_USERS` flagged as favorite is never deleted.
+2.  **Idle time:** an item is eligible once it has had no activity for `MIN_AGE_DAYS` (default: 90). The last activity is the most recent of the date it was added (for a series, the date of its most recent episode) and the last time anyone watched it.
+3.  **Score:** `idle_days * size_gb ** SIZE_WEIGHT` (default weight: 0.5). The longer untouched and the bigger, the sooner it goes. `SIZE_WEIGHT=0` ignores the size.
 
-1.  **Filter by Age:** Only media older than `MIN_AGE_DAYS` (default: 90) is considered.
-2.  **Primary Sort (Never Watched):** Media that has never been watched is prioritized first, sorted by the date it was added (oldest first).
-3.  **Secondary Sort (Watched):** Media that has been watched is sorted by the last watched date (oldest first).
-
-The script will delete items from this prioritized list one by one until the disk usage of your media library drops below the `TARGET_USAGE` percentage.
+Items are deleted by descending score, through Radarr and Sonarr, until the disk usage of the media library drops below `TARGET_USAGE`. A deleted item is also cleared from Jellyseerr, so that it can be requested again.
 
 ## Configuration
 

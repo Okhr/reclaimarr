@@ -1,5 +1,7 @@
 import shutil
+import time
 from tabulate import tabulate
+from ..api.jellyseerr import JellyseerrClient
 from ..api.radarr import RadarrClient
 from ..api.sonarr import SonarrClient
 from ..models.media import Media, Movie, TVShow
@@ -17,6 +19,7 @@ class MediaDeleter:
         """Initializes the MediaDeleter with API clients."""
         self.radarr = RadarrClient()
         self.sonarr = SonarrClient()
+        self.jellyseerr = JellyseerrClient()
         logger.info("MediaDeleter initialized.")
 
     def delete_until_target(self, sorted_media: list[Media], target_usage: int, media_path: str, dry_run: bool):
@@ -69,7 +72,19 @@ class MediaDeleter:
             if success:
                 deleted_items.append(media)
                 total_space_freed += media.file_size
-                used_space -= media.file_size  # Decrement used space locally
+                used_before = used_space
+                used_space -= media.file_size  # Estimate, replaced by the real figure below
+
+                if not dry_run:
+                    self._clear_request(media)
+                    real_used = self._wait_for_freed_space(media_path, used_before, media.file_size)
+                    if real_used is None:
+                        logger.error(
+                            f"Deleting '{media.title}' did not free its space on {media_path} "
+                            "(held by a snapshot?). Stopping here rather than deleting more for nothing."
+                        )
+                        break
+                    used_space = real_used
 
                 new_usage_percent = (used_space / total_space) * 100
                 log_message = (
@@ -102,6 +117,29 @@ class MediaDeleter:
             logger.warning(f"Cannot delete '{media.title}': No valid Radarr/Sonarr ID found.")
             return False
 
+    def _clear_request(self, media: Media):
+        """Removes the deleted media from Jellyseerr so that it can be requested again."""
+        try:
+            media_type = "movie" if isinstance(media, Movie) else "tv"
+            self.jellyseerr.clear_media(media_type, media.tmdb_id, media.jellyseerr_media_id)
+        except Exception as e:
+            logger.warning(f"Could not clear '{media.title}' in Jellyseerr: {e}")
+
+    def _wait_for_freed_space(self, media_path: str, used_before: int, expected: int, timeout: int = 120) -> int | None:
+        """
+        Reads the real used space after a deletion. Returns it, or None when at least half
+        of the expected space has still not come back after the timeout.
+        Small items are not checked, downloads landing meanwhile would hide them.
+        """
+        deadline = time.monotonic() + timeout
+        while True:
+            used = shutil.disk_usage(media_path).used
+            if expected < 2 * 1024**3 or used <= used_before - expected / 2:
+                return used
+            if time.monotonic() >= deadline:
+                return None
+            time.sleep(5)
+
     def _log_summary(self, deleted_items: list[Media], total_space_freed: int, dry_run: bool):
         """
         Logs a summary of the deletion process.
@@ -115,7 +153,7 @@ class MediaDeleter:
         summary_header = "Dry Run Summary" if dry_run else "Deletion Summary"
         logger.info(f"\n--- {summary_header} ---")
 
-        headers = ["Title", "Type", "Size (GB)", "Added Date", "Last Watched"]
+        headers = ["Title", "Type", "Size (GB)", "Added Date", "Last Watched", "Idle (days)", "Score"]
         table_data = []
         for item in deleted_items:
             last_watched = item.last_watch_date.date() if item.last_watch_date else "Never"
@@ -123,8 +161,10 @@ class MediaDeleter:
                 item.title,
                 item.__class__.__name__,
                 f"{item.file_size / 1024**3:.2f}",
-                item.added_date.date(),
-                last_watched
+                item.added_date.date() if item.added_date else "?",
+                last_watched,
+                f"{item.idle_days:.0f}",
+                f"{item.score:.0f}",
             ])
 
         logger.info(f"\n{tabulate(table_data, headers=headers, tablefmt='grid')}\n")

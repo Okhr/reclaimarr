@@ -1,5 +1,4 @@
 import json
-import sys
 import time
 from dataclasses import asdict
 from datetime import datetime
@@ -83,16 +82,12 @@ def main():
         return
 
     logger.info(f"Scheduling runs with cron expression: '{CRON_SCHEDULE}'")
-    base_time = datetime.now()
-    cron = croniter(CRON_SCHEDULE, base_time)
-
     while True:
-        next_run_time = cron.get_next(datetime)
-        sleep_seconds = (next_run_time - datetime.now()).total_seconds()
-
-        if sleep_seconds > 0:
-            logger.info(f"Next run scheduled for: {next_run_time}. Sleeping for {sleep_seconds / 3600:.2f} hours.")
-            time.sleep(sleep_seconds)
+        # Computed from now on every loop, so a long run or a clock jump never queues a second run
+        next_run_time = croniter(CRON_SCHEDULE, datetime.now()).get_next(datetime)
+        logger.info(f"Next run scheduled for: {next_run_time}.")
+        while (remaining := (next_run_time - datetime.now()).total_seconds()) > 0:
+            time.sleep(min(remaining, 60))
 
         run_once()
 

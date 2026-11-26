@@ -72,6 +72,30 @@ class JellyseerrClient:
         return requests
 
 
+    def clear_media(self, media_type: str, tmdb_id: int | None, fallback_media_id: int | None = None) -> bool:
+        """
+        Removes a media and its requests from Jellyseerr, so that it can be requested again.
+        media_type is "movie" or "tv". The Jellyseerr media id is looked up by TMDB id,
+        fallback_media_id (taken from a request) is used when the lookup gives nothing.
+        """
+        media_id = None
+        if tmdb_id:
+            data = self._get(f"/api/v1/{media_type}/{tmdb_id}")
+            media_id = ((data or {}).get("mediaInfo") or {}).get("id")
+        media_id = media_id or fallback_media_id
+        if not media_id:
+            logger.info("Nothing to clear in Jellyseerr (media unknown there).")
+            return True
+        try:
+            response = requests.delete(f"{self.base_url}/api/v1/media/{media_id}", headers=self.headers, timeout=30)
+            response.raise_for_status()
+            logger.info(f"Cleared Jellyseerr media {media_id}, it can be requested again.")
+            return True
+        except requests.exceptions.RequestException as e:
+            logger.warning(f"Could not clear Jellyseerr media {media_id}: {e}")
+            return False
+
+
 if __name__ == '__main__':
     # Example usage for testing the client
     # Note: This requires a running Jellyseerr instance and a valid .env file.
