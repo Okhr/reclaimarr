@@ -34,6 +34,12 @@ class MediaAnalyzer:
         """
         logger.info("Starting media analysis and sorting...")
 
+        # 0. Favorites are never deleted
+        protected = [m for m in media_list if m.protected]
+        if protected:
+            logger.info(f"{len(protected)} items protected by Jellyfin favorites, excluded from deletion.")
+        media_list = [m for m in media_list if not m.protected]
+
         # 1. Filter by age
         eligible_media = self._filter_by_age(media_list)
 

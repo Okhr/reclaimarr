@@ -62,6 +62,11 @@ class DataCollector:
         # 4. Attach playback data
         self._attach_playback_data(all_media, playback_history, episode_to_show_map)
 
+        # 4b. Flag what the configured users favorited in Jellyfin
+        protected_ids = self.jellyfin.get_protected_ids()
+        for media in all_media:
+            media.protected = media.jellyfin_id in protected_ids
+
         # 5. Final calculations
         for media in all_media:
             media.calculate_watch_ratio()

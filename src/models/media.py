@@ -18,6 +18,9 @@ class Media:
     requester_name: str | None = None
     requester_id: str | None = None
 
+    # Flagged as favorite in Jellyfin: never deleted
+    protected: bool = False
+
     # Playback data from Jellystat
     playbacks: list[Playback] = field(default_factory=list)
 

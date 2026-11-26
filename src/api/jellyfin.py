@@ -1,7 +1,7 @@
 from pprint import pp
 import requests
 from typing import Any
-from ..config import JELLYFIN_URL, JELLYFIN_API_KEY
+from ..config import JELLYFIN_URL, JELLYFIN_API_KEY, JELLYFIN_PROTECT_USERS
 from ..utils.logger import setup_logger
 
 # Initialize logger
@@ -78,6 +78,42 @@ class JellyfinClient:
         shows = data.get("Items", []) if data else []
         logger.info(f"Found {len(shows)} TV shows in Jellyfin.")
         return shows
+
+    def get_protected_ids(self, usernames: list[str] = JELLYFIN_PROTECT_USERS) -> set[str]:
+        """
+        Ids of the movies and series to never delete: everything the given users flagged as favorite.
+        A favorite season or episode protects its whole series. "*" means every user.
+        Raises on an unknown user or an API error, so that nothing gets deleted with a broken protection list.
+        """
+        if not usernames:
+            return set()
+        users = self._get("/Users")
+        if users is None:
+            raise RuntimeError("Cannot list Jellyfin users, favorites protection unavailable.")
+        by_name = {u["Name"].lower(): u for u in users}
+        if "*" in usernames:
+            selected = users
+        else:
+            missing = [n for n in usernames if n.lower() not in by_name]
+            if missing:
+                raise RuntimeError(f"Unknown Jellyfin user(s) in JELLYFIN_PROTECT_USERS: {', '.join(missing)}")
+            selected = [by_name[n.lower()] for n in usernames]
+
+        protected: set[str] = set()
+        for user in selected:
+            params = {
+                "Filters": "IsFavorite", "Recursive": "true",
+                "IncludeItemTypes": "Movie,Series,Season,Episode", "Fields": "SeriesId",
+            }
+            data = self._get(f"/Users/{user['Id']}/Items", params)
+            if data is None:
+                raise RuntimeError(f"Cannot read favorites of Jellyfin user '{user['Name']}'.")
+            for item in data.get("Items", []):
+                protected.add(item["Id"])
+                if item.get("SeriesId"):
+                    protected.add(item["SeriesId"])
+            logger.info(f"Favorites of '{user['Name']}': {len(data.get('Items', []))} items.")
+        return protected
 
     def get_item_details(self, item_id: str) -> dict[str, Any] | None:
         """

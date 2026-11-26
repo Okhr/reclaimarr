@@ -24,6 +24,10 @@ def get_env_variable(var_name: str, default: str | None = None) -> str:
 JELLYFIN_URL = get_env_variable("JELLYFIN_URL")
 JELLYFIN_API_KEY = get_env_variable("JELLYFIN_API_KEY")
 
+# Jellyfin usernames (comma separated, or "*" for every user) whose favorites are never deleted.
+# A favorite on a movie, a series, a season or an episode protects the whole movie or series. Empty = off.
+JELLYFIN_PROTECT_USERS = [u.strip() for u in get_env_variable("JELLYFIN_PROTECT_USERS", "").split(",") if u.strip()]
+
 # --- Jellystat Configuration ---
 JELLYSTAT_URL = get_env_variable("JELLYSTAT_URL")
 JELLYSTAT_API_KEY = get_env_variable("JELLYSTAT_API_KEY")
@@ -64,6 +68,7 @@ if __name__ == '__main__':
     print(f"RADARR_URL: {RADARR_URL}")
     print(f"SONARR_URL: {SONARR_URL}")
     print(f"MEDIA_PATH: {MEDIA_PATH or 'Not Set'}")
+    print(f"JELLYFIN_PROTECT_USERS: {JELLYFIN_PROTECT_USERS or 'Not Set'}")
     print("--- Deletion Settings ---")
     print(f"TARGET_USAGE: {TARGET_USAGE}%")
     print(f"MIN_AGE_DAYS: {MIN_AGE_DAYS}")

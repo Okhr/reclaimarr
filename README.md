@@ -59,6 +59,7 @@ services:
       - TARGET_USAGE=80
       - MIN_AGE_DAYS=90
       - DRY_RUN=true
+      - JELLYFIN_PROTECT_USERS=alice # Favorites of these Jellyfin users are never deleted ("*" = everyone)
       - VERBOSE=false
       - CRON_SCHEDULE="0 3 * * *" # Runs every day at 3 AM. If blank, runs once.
     volumes:
@@ -136,6 +137,9 @@ MIN_AGE_DAYS=90
 MEDIA_PATH=/media
 # Set to "true" to run in dry-run mode (no files deleted), or "false" to perform deletions.
 DRY_RUN=true
+# Jellyfin users (comma separated, or "*") whose favorites are never deleted. A favorite movie, series,
+# season or episode protects the whole movie or series. Unknown user or API error: nothing is deleted.
+JELLYFIN_PROTECT_USERS=
 # Set to "true" for verbose logging.
 VERBOSE=false
 # A cron-style string to schedule runs (e.g., "0 3 * * *"). If blank, runs once.
