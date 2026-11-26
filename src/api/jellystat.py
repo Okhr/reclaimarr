@@ -59,9 +59,19 @@ class JellystatClient:
         """
         logger.info("Fetching playback history from Jellystat...")
 
-        data = self._get("/stats/getPlaybackActivity")
-
-        history = data if isinstance(data, list) else []
+        # Recent Jellystat versions paginate ({"results": [...], "pages": N}), older ones return a bare list.
+        history: list[dict[str, Any]] = []
+        page, pages = 1, 1
+        while page <= pages:
+            data = self._get("/stats/getPlaybackActivity", params={"size": 1000, "page": page})
+            if isinstance(data, list):
+                history = data
+                break
+            if not isinstance(data, dict):
+                break
+            history.extend(data.get("results") or [])
+            pages = int(data.get("pages") or 1)
+            page += 1
 
         logger.info(f"Found {len(history)} playback records in Jellystat.")
         return history
