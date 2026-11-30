@@ -27,7 +27,8 @@ class JellyfinClient:
         self.base_url = base_url.rstrip('/')
         self.api_key = api_key
         self.headers = {
-            "X-Emby-Token": self.api_key,
+            # Jellyfin 12 turns the legacy X-Emby-Token header off by default
+            "Authorization": f'MediaBrowser Token="{self.api_key}"',
             "Content-Type": "application/json",
         }
 
@@ -59,7 +60,7 @@ class JellyfinClient:
             list[dict[str, Any]]: A list of movie items.
         """
         logger.info("Fetching all movies from Jellyfin...")
-        params = {"IncludeItemTypes": "Movie", "Recursive": "true", "Fields": "ProviderIds,Path,MediaSources"}
+        params = {"IncludeItemTypes": "Movie", "Recursive": "true", "CollapseBoxSetItems": "false", "Fields": "ProviderIds,Path,MediaSources"}
         data = self._get("/Items", params, timeout=120)
         movies = data.get("Items", []) if data else []
         logger.info(f"Found {len(movies)} movies in Jellyfin.")
@@ -73,7 +74,7 @@ class JellyfinClient:
             list[dict[str, Any]]: A list of TV show items.
         """
         logger.info("Fetching all TV shows from Jellyfin...")
-        params = {"IncludeItemTypes": "Series", "Recursive": "true", "Fields": "ProviderIds,Path"}
+        params = {"IncludeItemTypes": "Series", "Recursive": "true", "CollapseBoxSetItems": "false", "Fields": "ProviderIds,Path"}
         data = self._get("/Items", params)
         shows = data.get("Items", []) if data else []
         logger.info(f"Found {len(shows)} TV shows in Jellyfin.")
@@ -102,7 +103,7 @@ class JellyfinClient:
         protected: set[str] = set()
         for user in selected:
             params = {
-                "Filters": "IsFavorite", "Recursive": "true",
+                "Filters": "IsFavorite", "Recursive": "true", "CollapseBoxSetItems": "false",
                 "IncludeItemTypes": "Movie,Series,Season,Episode", "Fields": "SeriesId",
             }
             data = self._get(f"/Users/{user['Id']}/Items", params)
@@ -134,7 +135,7 @@ class JellyfinClient:
         None when the request fails.
         """
         logger.info("Fetching all episodes from Jellyfin...")
-        params = {"IncludeItemTypes": "Episode", "Recursive": "true", "Fields": "DateCreated", "EnableImages": "false"}
+        params = {"IncludeItemTypes": "Episode", "Recursive": "true", "CollapseBoxSetItems": "false", "Fields": "DateCreated", "EnableImages": "false"}
         data = self._get("/Items", params, timeout=300)
         if data is None:
             return None
